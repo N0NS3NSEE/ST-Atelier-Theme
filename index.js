@@ -6,20 +6,21 @@ const MODULE = 'atelier_theme';
 /* ───────────────────────── defaults ───────────────────────── */
 
 const DEFAULTS = {
+    _v: 3,
     enabled: true,
     mode: 'auto',               // dark | light | auto
-    palette: 'rose',
+    palette: 'orchid',
     useCustomAccent: false,
     accent: '#e7adb9',
     quoteMode: 'accent',        // accent | custom | st
     quoteColor: '#e7adb9',
     cardStyle: 'outline',       // outline | soft | flat
-    radius: 16,
-    blur: 14,
-    opacity: 72,
+    radius: 22,
+    blur: 16,
+    opacity: 86,
 
     banner: true,
-    bannerUser: false,
+    bannerUser: true,
     bannerH: 150,
     bannerHMobile: 112,
     bannerPos: 25,
@@ -62,9 +63,12 @@ const DEFAULTS = {
     glassTop: true,
     floatSend: true,
     tidy: true,
+    shell: true,
+    customCss: '',
 };
 
 const PALETTES = {
+    orchid:   { label: 'Orchid',   h: 285, s: 18, d: '#f08fb8', l: '#b02f68' },
     rose:     { label: 'Rosé',     h: 340, s: 20, d: '#e7adb9', l: '#a8456a' },
     midnight: { label: 'Midnight', h: 222, s: 24, d: '#8fb4ff', l: '#2f5fc4' },
     sage:     { label: 'Sage',     h: 150, s: 16, d: '#9ccfb0', l: '#2d7451' },
@@ -102,6 +106,12 @@ function settings() {
     for (const k of Object.keys(DEFAULTS)) {
         if (!(k in s)) s[k] = structuredClone(DEFAULTS[k]);
     }
+    if ((s._v || 0) < 2) {
+        // v2: banners on your own messages, deeper orchid look, rounder cards
+        Object.assign(s, { _v: 2, bannerUser: true, palette: 'orchid', radius: 22, blur: 16, opacity: 86, useCustomAccent: false });
+        saveSettingsDebounced();
+    }
+    if ((s._v || 0) < 3) s._v = 3;
     return s;
 }
 const save = () => saveSettingsDebounced();
@@ -212,7 +222,7 @@ function colours(s, dark) {
 }
 
 let appliedVars = [];
-const BODY_CLASSES = ['stx-on', 'stx-banner', 'stx-tuck', 'stx-hidemeta', 'stx-glasstop', 'stx-floatsend', 'stx-tidy', 'stx-bodyall'];
+const BODY_CLASSES = ['stx-on', 'stx-banner', 'stx-tuck', 'stx-hidemeta', 'stx-glasstop', 'stx-floatsend', 'stx-tidy', 'stx-bodyall', 'stx-shell'];
 
 function clearTheme() {
     for (const v of appliedVars) document.body.style.removeProperty(v);
@@ -223,6 +233,7 @@ function clearTheme() {
     delete document.body.dataset.stxAvatar;
     setFontAssets('head', [], null);
     setFontAssets('body', [], null);
+    document.getElementById('stx-custom-css')?.remove();
     document.getElementById('stx-mode-btn')?.style.setProperty('display', 'none');
 }
 
@@ -243,6 +254,10 @@ function apply() {
     body.classList.toggle('stx-floatsend', !!s.floatSend);
     body.classList.toggle('stx-tidy', !!s.tidy);
     body.classList.toggle('stx-bodyall', !!s.bodyAll);
+    body.classList.toggle('stx-shell', !!s.shell);
+    let cc = document.getElementById('stx-custom-css');
+    if (!cc) { cc = document.createElement('style'); cc.id = 'stx-custom-css'; document.head.append(cc); }
+    if (cc.textContent !== s.customCss) cc.textContent = s.customCss || '';
     body.dataset.stxMode = mode;
     body.dataset.stxCard = s.cardStyle;
     body.dataset.stxAvatar = s.avatarMode;
@@ -325,7 +340,7 @@ function decorate() {
     const s = settings();
     const active = s.enabled && s.banner;
     document.querySelectorAll('#chat .mes').forEach((mes) => {
-        const img = mes.querySelector('.mesAvatarWrapper .avatar img');
+        const img = (mes.querySelector('.mesAvatarWrapper .avatar img') || mes.querySelector('.avatar img'));
         const isUser = mes.getAttribute('is_user') === 'true';
         const wants = active && img && (!isUser || s.bannerUser);
         if (!wants) {
@@ -449,9 +464,15 @@ function buildPanel() {
     ${check('hideMeta', 'Hide message numbers, timers and token counts')}
     ${check('tidy', 'Style panels and reasoning blocks as tidy dropdowns')}
     ${check('glassTop', 'Frosted top bar')}
+    ${check('shell', 'Restyle the whole app (home, tabs, dialogs, buttons, nav bars)')}
     ${check('floatSend', 'Rounded floating send bar')}
     ${row('Chat width', range('chatWidth', 0, 100, 1, 'vw'))}
     ${row('Space between messages', range('gap', 0, 36, 1, 'px'))}`;
+
+    const advanced = `
+    ${row('Your own CSS (applied last)', '<textarea class="text_pole" rows="8" data-stx="customCss" spellcheck="false" placeholder="/* e.g. .some-class { border-radius: 30px; } */"></textarea>')}
+    <div class="stx-buttons"><div class="menu_button" id="stx_uimap">Copy UI map</div></div>
+    <small class="stx-filestatus">Copy UI map lists the visible interface elements (ids and classes) so you can target them in your own CSS or send them to me.</small>`;
 
     const backup = `
     <div class="stx-buttons">
@@ -471,6 +492,7 @@ function buildPanel() {
       ${drawer('Header font (names)', fontControls('head', true))}
       ${drawer('Message text font', fontControls('body', false))}
       ${drawer('Layout & tucking', layout)}
+      ${drawer('Custom CSS & helpers', advanced)}
       ${drawer('Backup', backup)}
     </div>
   </div>
@@ -543,6 +565,28 @@ function bindPanel() {
         const input = document.querySelector(`.stx-file[data-role="${this.dataset.role}"]`);
         if (input) input.value = '';
         save(); apply(); refreshOutputs();
+    });
+
+    $(document).on('click', '#stx_uimap', async () => {
+        const out = []; const seen = new Set();
+        const kw = /tile|card|tab|nav|dock|sheet|chip|pill|header|footer|menu|drawer|panel|home|recent|list|item|btn|button/i;
+        document.querySelectorAll('body *').forEach((el) => {
+            if (out.length >= 320) return;
+            const cls = typeof el.className === 'string' ? el.className.trim() : '';
+            const role = el.getAttribute('role') || '';
+            if (!el.id && !cls && !role) return;
+            const r = el.getBoundingClientRect();
+            if (r.width < 8 || r.height < 8) return;
+            const pos = getComputedStyle(el).position;
+            const major = el.id || role || pos === 'fixed' || pos === 'sticky' || kw.test(cls) || /^(NAV|HEADER|FOOTER|ASIDE|DIALOG|MAIN)$/.test(el.tagName);
+            if (!major) return;
+            const sel = `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${cls ? '.' + cls.split(/\s+/).slice(0, 3).join('.') : ''}${role ? `[role=${role}]` : ''}`;
+            if (seen.has(sel)) return;
+            seen.add(sel); out.push(sel);
+        });
+        const txt = `UI map (${navigator.userAgent})\n` + out.join('\n');
+        try { await navigator.clipboard.writeText(txt); toastr.success(`Copied ${out.length} elements. Paste them into the chat.`); }
+        catch { window.prompt('Copy this UI map:', txt.slice(0, 6000)); }
     });
 
     $(document).on('click', '#stx_export', () => {

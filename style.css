@@ -140,7 +140,7 @@ body.stx-on .select2-dropdown {
 }
 body.stx-on .menu_button {
     border: 1px solid var(--stx-border);
-    border-radius: calc(var(--stx-radius) * .6);
+    border-radius: calc(var(--stx-radius) * .8);
     background: var(--stx-ghost);
     transition: background .15s, border-color .15s;
 }
@@ -173,6 +173,7 @@ body.stx-on #chat .mes {
 body.stx-on #chat .mes[is_user="true"] { background: var(--stx-user-mes); }
 
 body.stx-on[data-stx-card="outline"] #chat .mes[is_user="false"] { border-color: var(--stx-accent-line); }
+body.stx-on[data-stx-card="outline"] #chat .mes[is_user="true"] { border-color: color-mix(in srgb, var(--stx-accent) 28%, var(--stx-border)); }
 body.stx-on[data-stx-card="soft"] #chat .mes { border-color: transparent; box-shadow: 0 8px 28px var(--stx-shadow); }
 body.stx-on[data-stx-card="flat"] #chat .mes { border-color: transparent; }
 
@@ -258,6 +259,8 @@ body.stx-on #chat .mes[data-stx-banner] .mes_buttons {
 }
 body.stx-on #chat .mes[data-stx-banner] .mes_text { padding: 4px 18px 14px; }
 
+body.stx-on #chat .mes[is_user="true"][data-stx-banner]::before { filter: brightness(calc(var(--stx-dim) * .92)) blur(var(--stx-b-blur)) saturate(.9); }
+
 /* ───────── tucking things away ───────── */
 body.stx-on.stx-tuck #chat .mes .mes_buttons { opacity: 0; transition: opacity .2s; }
 body.stx-on.stx-tuck #chat .mes:hover .mes_buttons,
@@ -272,3 +275,75 @@ body.stx-on.stx-hidemeta #chat .mes :is(.mesIDDisplay, .mes_timer, .tokenCounter
     body.stx-on #chat .mes .mes_button { padding: 8px; }
     body.stx-on .menu_button { min-height: 38px; }
 }
+
+/* ═════════ app shell (home, tabs, nav bars, dialogs, buttons) ═════════
+   Written with :where() so these rules stay low-specificity and never
+   fight the more specific message styles above. Use "Custom CSS" for
+   anything that needs a firmer hand. */
+body.stx-on.stx-shell {
+    background-color: var(--stx-solid);
+    background-image: radial-gradient(120% 38% at 50% 0%, color-mix(in srgb, var(--stx-accent) 18%, transparent), transparent 72%);
+    background-repeat: no-repeat;
+}
+
+/* buttons */
+body.stx-on.stx-shell :where(button, [role="button"], .menu_button, .interactable) {
+    transition: background .15s, border-color .15s, color .15s, transform .12s;
+}
+body.stx-on.stx-shell :where(button:not(.menu_button), [role="button"]:not(.menu_button)) {
+    border-radius: calc(var(--stx-radius) * .8);
+}
+body.stx-on.stx-shell :where(button, [role="button"]):active { transform: scale(.97); }
+body.stx-on.stx-shell :where(button, [role="button"]):focus-visible {
+    outline: 2px solid var(--stx-accent-line); outline-offset: 2px;
+}
+
+/* search + chips + badges are fully round */
+body.stx-on.stx-shell :where(input[type="search"], [class*="search"] input) { border-radius: 999px; padding-inline: 16px; }
+body.stx-on.stx-shell :where([class*="chip"], [class*="badge"], [class*="pill"], [class*="tag"]) { border-radius: 999px; }
+
+/* tabs */
+body.stx-on.stx-shell :where([role="tablist"], [class*="tabs"]) { border-bottom: 1px solid var(--stx-border); }
+body.stx-on.stx-shell :where([role="tab"], [class*="tab-item"], [class*="tab-btn"]) { color: var(--stx-muted); }
+body.stx-on.stx-shell :where([role="tab"][aria-selected="true"], [class*="tab-item"].active, [class*="tab-btn"].active) {
+    color: var(--stx-text);
+    box-shadow: inset 0 -2px 0 var(--stx-accent);
+}
+
+/* cards, tiles, list rows */
+body.stx-on.stx-shell :where([class*="card"], [class*="tile"], [class*="recent"] > *, [class*="chat-item"], [class*="list-item"]) {
+    border: 1px solid var(--stx-border);
+    border-radius: var(--stx-radius);
+}
+body.stx-on.stx-shell :where([class*="tile"], [class*="chat-item"]):hover { border-color: var(--stx-accent-line); background-color: var(--stx-accent-soft); }
+
+/* nav bars / docks (bottom tab bars, side bars) */
+body.stx-on.stx-shell :where(nav, [role="navigation"], [class*="bottom-nav"], [class*="tab-bar"], [class*="tabbar"], [class*="dock"]) {
+    background: var(--stx-surface);
+    -webkit-backdrop-filter: blur(var(--stx-blur)); backdrop-filter: blur(var(--stx-blur));
+    border-top: 1px solid var(--stx-border);
+}
+body.stx-on.stx-shell :where(nav, [role="navigation"], [class*="bottom-nav"], [class*="tab-bar"], [class*="dock"]) :where([aria-current], [aria-selected="true"], .active, .selected) {
+    background: var(--stx-accent-soft); color: var(--stx-accent); border-radius: 999px;
+}
+
+/* dialogs, popups, toasts */
+body.stx-on.stx-shell :where(dialog, [role="dialog"], .popup, .popup-body) {
+    background: var(--stx-solid); color: var(--stx-text);
+    border: 1px solid var(--stx-border); border-radius: calc(var(--stx-radius) * 1.2);
+    box-shadow: 0 24px 70px var(--stx-shadow);
+}
+body.stx-on.stx-shell :where(dialog)::backdrop { background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body.stx-on.stx-shell :where(.toast, #toast-container .toast) {
+    background: var(--stx-solid) !important; color: var(--stx-text) !important;
+    border: 1px solid var(--stx-accent-line); border-radius: var(--stx-radius); box-shadow: 0 10px 30px var(--stx-shadow);
+}
+
+/* collapsible sections everywhere */
+body.stx-on.stx-shell :where(details) { border: 1px solid var(--stx-border); border-radius: calc(var(--stx-radius) * .8); }
+body.stx-on.stx-shell :where(details > summary) { cursor: pointer; padding: 10px 14px; }
+body.stx-on.stx-shell :where(details[open] > summary) { border-bottom: 1px solid var(--stx-border); }
+
+/* dividers + sliders */
+body.stx-on.stx-shell :where(hr) { border: 0; border-top: 1px solid var(--stx-border); }
+body.stx-on.stx-shell :where(input[type="range"]) { accent-color: var(--stx-accent); }
